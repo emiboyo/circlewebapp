@@ -55,6 +55,7 @@ enum AdminRoleName {
   SUPER_ADMIN
   ADMIN
   MODERATOR
+  COMMUNITY_MANAGER
   CONTENT_MANAGER
   SUPPORT
   ANALYST
@@ -104,6 +105,13 @@ model User {
   matchmakingIntakes MatchmakingIntake[]
   curatedConsents CuratedMatchConsent[]
   guidedFeedback GuidedSessionFeedback[]
+  growthProfile UserGrowthProfile?
+  purposePreference PurposePreference?
+  serviceChallenges UserServiceChallenge[]
+  eventRegistrations CommunityEventRegistration[]
+  hostApplication HostApplication?
+  communityHostProfile CommunityHostProfile?
+  leadershipMemberships LeadershipCohortMembership[]
 }
 
 model UserSession {
@@ -550,4 +558,175 @@ model GuidedSessionFeedback {
   createdAt DateTime @default(now())
   session GuidedMatchmakingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserGrowthProfile {
+  id String @id @default(cuid())
+  userId String @unique
+  profileType String
+  summary String
+  strengths Json
+  recommendedNextSteps Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PurposePreference {
+  id String @id @default(cuid())
+  userId String @unique
+  growthAreas Json
+  faithFriendlyPreference String @default("maybe_later")
+  leadershipInterest Boolean @default(false)
+  serviceInterest Boolean @default(false)
+  communityInterest Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ServiceChallenge {
+  id String @id @default(cuid())
+  title String
+  description String
+  category String
+  points Int?
+  isFaithFriendly Boolean @default(false)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  participants UserServiceChallenge[]
+}
+
+model UserServiceChallenge {
+  id String @id @default(cuid())
+  userId String
+  challengeId String
+  status String @default("NOT_STARTED")
+  reflectionNote String?
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge ServiceChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+}
+
+model CommunityGroup {
+  id String @id @default(cuid())
+  name String
+  description String
+  category String
+  isFaithFriendly Boolean @default(false)
+  partnerName String?
+  requiresOptIn Boolean @default(false)
+  hostId String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events CommunityEvent[]
+}
+
+model CommunityEvent {
+  id String @id @default(cuid())
+  groupId String?
+  title String
+  description String
+  eventType String
+  isFaithFriendly Boolean @default(false)
+  partnerName String?
+  startsAt DateTime
+  endsAt DateTime?
+  locationType String
+  meetingUrl String?
+  capacity Int?
+  hostId String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  group CommunityGroup? @relation(fields: [groupId], references: [id])
+  registrations CommunityEventRegistration[]
+}
+
+model CommunityEventRegistration {
+  id String @id @default(cuid())
+  eventId String
+  userId String
+  status String @default("REGISTERED")
+  consentAccepted Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  event CommunityEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model HostApplication {
+  id String @id @default(cuid())
+  userId String @unique
+  interests Json
+  motivation String
+  experience String
+  conflictResponse String
+  faithFriendlyOpen Boolean @default(false)
+  trainingConsent Boolean @default(false)
+  standardsAccepted Boolean @default(false)
+  status String @default("SUBMITTED")
+  adminNotes String?
+  reviewedById String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model CommunityHostProfile {
+  id String @id @default(cuid())
+  userId String @unique
+  displayName String
+  bio String?
+  areas Json
+  isFaithFriendlyHost Boolean @default(false)
+  isActive Boolean @default(true)
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model LeadershipCohort {
+  id String @id @default(cuid())
+  name String
+  description String
+  cohortType String
+  isFaithFriendly Boolean @default(false)
+  partnerName String?
+  startsAt DateTime?
+  endsAt DateTime?
+  capacity Int?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  memberships LeadershipCohortMembership[]
+}
+
+model LeadershipCohortMembership {
+  id String @id @default(cuid())
+  cohortId String
+  userId String
+  status String @default("INVITED")
+  consentAccepted Boolean @default(false)
+  invitedById String?
+  joinedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cohort LeadershipCohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model LeadershipPipelineNote {
+  id String @id @default(cuid())
+  userId String
+  adminId String
+  note String
+  visibility String @default("PRIVATE")
+  createdAt DateTime @default(now())
 }

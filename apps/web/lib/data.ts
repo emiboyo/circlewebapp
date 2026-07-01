@@ -40,5 +40,5 @@ export const educationModules = [
 
 export const adminPages = ["dashboard", "users", "verifications", "profiles", "photos", "reports", "moderation", "education", "questions", "subscriptions", "payments", "analytics", "quiz-results", "audit-logs"];
 
-export const appSections = ["dashboard", "onboarding", "verification", "profile", "intention", "readiness", "values", "education", "tips", "guided-matchmaking", "explore", "matches", "chat", "subscription", "safety", "settings"] as const;
+export const appSections = ["dashboard", "onboarding", "verification", "profile", "intention", "readiness", "values", "education", "circle-academy", "growth-path", "purpose-path", "service-challenges", "community", "leadership-path", "tips", "guided-matchmaking", "explore", "matches", "chat", "subscription", "safety", "settings"] as const;
 export { readinessQuestions, valuesStatements };

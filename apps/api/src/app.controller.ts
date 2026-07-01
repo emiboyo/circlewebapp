@@ -22,6 +22,11 @@ const localGuidedIntakes: any[] = [];
 const localGuidedProposals: any[] = [];
 const localGuidedSessions: any[] = [];
 const localGuidedFeedback: any[] = [];
+const localPurposePreferences: any[] = [];
+const localHostApplications: any[] = [];
+const localServiceChallengeProgress: any[] = [];
+const localCommunityRegistrations: any[] = [];
+const localLeadershipNotes: any[] = [];
 
 const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
 
@@ -633,6 +638,181 @@ export class AppController {
   @UseGuards(AuthGuard, RolesGuard)
   @Patch("admin/matchmakers/:id")
   updateMatchmaker(@Param("id") id: string, @Body() body: any) { return { id, ...body }; }
+
+  @UseGuards(AuthGuard)
+  @Get("growth-path/me")
+  growthPathMe(@Req() request: any) {
+    const userId = currentUserId(request);
+    return {
+      userId,
+      profile: this.growthPathProfile(),
+      preferences: localPurposePreferences.find((item) => item.userId === userId) ?? { faithFriendlyPreference: "maybe_later", growthAreas: [] },
+      progress: { educationCompletion: 48, serviceChallengesCompleted: localServiceChallengeProgress.filter((item) => item.userId === userId && item.status === "COMPLETED").length, consistencyStreak: 3 }
+    };
+  }
+
+  @UseGuards(AuthGuard)
+  @Post("growth-path/preferences")
+  async savePurposePreferences(@Req() request: any, @Body() body: any) {
+    const userId = currentUserId(request);
+    const existing = localPurposePreferences.find((item) => item.userId === userId);
+    const preference = { userId, growthAreas: body.growthAreas ?? [], faithFriendlyPreference: body.faithFriendlyPreference ?? "maybe_later", leadershipInterest: Boolean(body.leadershipInterest), serviceInterest: Boolean(body.serviceInterest), communityInterest: Boolean(body.communityInterest), updatedAt: new Date().toISOString() };
+    if (existing) Object.assign(existing, preference); else localPurposePreferences.unshift(preference);
+    await this.analyticsEvent("purpose_preferences_completed", preference, userId);
+    if (preference.faithFriendlyPreference === "yes") await this.analyticsEvent("faith_friendly_opted_in", undefined, userId);
+    if (preference.faithFriendlyPreference === "no") await this.analyticsEvent("faith_friendly_opted_out", undefined, userId);
+    return preference;
+  }
+
+  @UseGuards(AuthGuard)
+  @Get("growth-path/profile")
+  growthPathProfile() {
+    return { profileType: "The Community Builder", summary: "Your strongest growth theme is connection, inclusion and bringing people together.", strengths: ["connection", "encouragement", "service"], recommendedNextSteps: ["Continue Circle Academy", "Complete a service challenge", "Explore community events"] };
+  }
+
+  @Get("circle-academy/categories")
+  academyCategories() {
+    return [
+      "Relationship Foundations", "Emotional Maturity", "Communication", "Conflict and Forgiveness", "Boundaries", "Character Over Chemistry", "Purpose and Direction", "Servant Leadership", "Community Impact", "Family and Legacy", "Faith-Friendly Conversations"
+    ];
+  }
+  @UseGuards(AuthGuard)
+  @Get("circle-academy/recommended")
+  academyRecommended() { return { modules: ["Responding instead of reacting", "Listening well", "Clarifying your values", "Leading through service"] }; }
+
+  @UseGuards(AuthGuard)
+  @Get("service-challenges")
+  serviceChallenges() {
+    return [
+      { id: "encourage", title: "Encourage Someone", status: "NOT_STARTED" },
+      { id: "peace", title: "Resolve Peacefully", status: "NOT_STARTED" },
+      { id: "community", title: "Serve Your Community", status: "NOT_STARTED" }
+    ];
+  }
+  @UseGuards(AuthGuard)
+  @Post("service-challenges/:challengeId/start")
+  async startServiceChallenge(@Req() request: any, @Param("challengeId") challengeId: string) {
+    const progress = { id: `challenge-${Date.now()}`, userId: currentUserId(request), challengeId, status: "IN_PROGRESS" };
+    localServiceChallengeProgress.unshift(progress);
+    await this.analyticsEvent("service_challenge_started", { challengeId }, progress.userId);
+    return progress;
+  }
+  @UseGuards(AuthGuard)
+  @Post("service-challenges/:challengeId/complete")
+  async completeServiceChallenge(@Req() request: any, @Param("challengeId") challengeId: string, @Body() body: any) {
+    const progress = { id: `challenge-${Date.now()}`, userId: currentUserId(request), challengeId, status: "COMPLETED", reflectionNote: body.reflectionNote, completedAt: new Date().toISOString() };
+    localServiceChallengeProgress.unshift(progress);
+    await this.analyticsEvent("service_challenge_completed", { challengeId }, progress.userId);
+    return progress;
+  }
+
+  @Get("community/groups")
+  communityGroups() { return [{ name: "Communication Circle", isFaithFriendly: false }, { name: "Purpose and Direction", isFaithFriendly: false }]; }
+  @UseGuards(AuthGuard)
+  @Get("community/groups/faith-friendly")
+  faithFriendlyGroups(@Req() request: any) {
+    const preference = localPurposePreferences.find((item) => item.userId === currentUserId(request));
+    if (preference?.faithFriendlyPreference !== "yes") return [];
+    return [{ name: "Faith-Friendly Conversations", partnerName: "Circle" }, { name: "Zenith Community Events", partnerName: "Zenith Community Church" }];
+  }
+  @Get("community/events")
+  communityEvents() { return [{ id: "event-1", title: "Healthy Communication Circle", isFaithFriendly: false }, { id: "event-2", title: "Purpose & Leadership Reflection", isFaithFriendly: true, requiresOptIn: true }]; }
+  @UseGuards(AuthGuard)
+  @Post("community/events/:eventId/register")
+  async registerCommunityEvent(@Req() request: any, @Param("eventId") eventId: string, @Body() body: any) {
+    const registration = { id: `registration-${Date.now()}`, eventId, userId: currentUserId(request), status: "REGISTERED", consentAccepted: Boolean(body.consentAccepted) };
+    localCommunityRegistrations.unshift(registration);
+    await this.analyticsEvent("community_event_registered", { eventId }, registration.userId);
+    return registration;
+  }
+
+  @UseGuards(AuthGuard)
+  @Get("leadership-path")
+  async leadershipPath(@Req() request: any) {
+    await this.analyticsEvent("leadership_path_viewed", undefined, currentUserId(request));
+    return { stages: ["Growth Participant", "Consistent Grower", "Community Contributor", "Circle Host", "Leadership Cohort"], consentRequired: true };
+  }
+  @UseGuards(AuthGuard)
+  @Post("host-application")
+  async hostApplication(@Req() request: any, @Body() body: any) {
+    const application = { id: `host-${Date.now()}`, userId: currentUserId(request), status: "SUBMITTED", ...body, createdAt: new Date().toISOString() };
+    localHostApplications.unshift(application);
+    await this.analyticsEvent("host_application_submitted", undefined, application.userId);
+    return application;
+  }
+  @UseGuards(AuthGuard)
+  @Get("host-application/me")
+  hostApplicationMe(@Req() request: any) { return localHostApplications.find((item) => item.userId === currentUserId(request)) ?? null; }
+  @UseGuards(AuthGuard)
+  @Post("preferences/faith-friendly")
+  faithFriendlyPreference(@Req() request: any, @Body() body: any) {
+    return this.savePurposePreferences(request, { faithFriendlyPreference: body.preference ?? body.faithFriendlyPreference ?? "maybe_later" });
+  }
+
+  @UseGuards(AuthGuard, RolesGuard)
+  @Get("admin/leadership-pipeline")
+  adminLeadershipPipeline() { return [{ user: "Amara", growthProfile: "The Peacemaker", leadershipInterest: true, faithFriendlyPreference: "yes", educationCompletion: 72, serviceChallengesCompleted: 3, hostApplicationStatus: "IN_REVIEW", cohortMembership: "none", lastActivity: "today" }]; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Get("admin/leadership-pipeline/:userId")
+  adminLeadershipUser(@Param("userId") userId: string) { return { userId, privateDatingMessagesIncluded: false, romanticCompatibilityUsed: false }; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Post("admin/leadership-pipeline/:userId/notes")
+  adminLeadershipNote(@Req() request: any, @Param("userId") userId: string, @Body() body: any) {
+    const note = { id: `note-${Date.now()}`, userId, adminId: currentUserId(request), note: body.note, visibility: "PRIVATE" };
+    localLeadershipNotes.unshift(note);
+    return note;
+  }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Get("admin/community-hosts")
+  adminCommunityHosts() { return [{ displayName: "Amara", areas: ["communication", "service"], isActive: true }]; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Get("admin/host-applications")
+  adminHostApplications() { return localHostApplications; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Patch("admin/host-applications/:id")
+  adminPatchHostApplication(@Param("id") id: string, @Body() body: any) { return { id, ...body }; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Get("admin/service-challenges")
+  adminServiceChallenges() { return this.serviceChallenges(); }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Post("admin/service-challenges")
+  adminCreateServiceChallenge(@Body() body: any) { return { id: `service-${Date.now()}`, ...body }; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Patch("admin/service-challenges/:id")
+  adminPatchServiceChallenge(@Param("id") id: string, @Body() body: any) { return { id, ...body }; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Get("admin/community-groups")
+  adminCommunityGroups() { return this.communityGroups(); }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Post("admin/community-groups")
+  adminCreateCommunityGroup(@Body() body: any) { return { id: `group-${Date.now()}`, ...body }; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Patch("admin/community-groups/:id")
+  adminPatchCommunityGroup(@Param("id") id: string, @Body() body: any) { return { id, ...body }; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Get("admin/community-events")
+  adminCommunityEvents() { return this.communityEvents(); }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Post("admin/community-events")
+  adminCreateCommunityEvent(@Body() body: any) { return { id: `event-${Date.now()}`, ...body }; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Patch("admin/community-events/:id")
+  adminPatchCommunityEvent(@Param("id") id: string, @Body() body: any) { return { id, ...body }; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Get("admin/leadership-cohorts")
+  adminLeadershipCohorts() { return [{ name: "General Leadership Cohort", isFaithFriendly: false }, { name: "Faith-Friendly Leadership Cohort", isFaithFriendly: true }]; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Post("admin/leadership-cohorts")
+  adminCreateLeadershipCohort(@Body() body: any) { return { id: `cohort-${Date.now()}`, ...body }; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Patch("admin/leadership-cohorts/:id")
+  adminPatchLeadershipCohort(@Param("id") id: string, @Body() body: any) { return { id, ...body }; }
+  @UseGuards(AuthGuard, RolesGuard)
+  @Post("admin/leadership-cohorts/:id/invite")
+  async adminInviteLeadershipCohort(@Param("id") id: string, @Body() body: any) {
+    await this.analyticsEvent("leadership_cohort_invited", { cohortId: id, userId: body.userId }, body.userId);
+    return { cohortId: id, userId: body.userId, status: "INVITED", consentRequired: true };
+  }
 
   @Get("subscriptions/plans") plans() { return this.prisma.subscriptionPlan.findMany({ where: { active: true } }); }
   @UseGuards(AuthGuard)

@@ -66,6 +66,7 @@ export const adminRoles = [
   "SUPER_ADMIN",
   "ADMIN",
   "MODERATOR",
+  "COMMUNITY_MANAGER",
   "CONTENT_MANAGER",
   "SUPPORT",
   "ANALYST"
