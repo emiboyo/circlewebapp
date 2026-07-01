@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ArrowRight, BookOpen, Compass, HeartHandshake, MessageCircle, ShieldCheck, Sparkles, Sprout, UsersRound } from "lucide-react";
+import { HomeMenu } from "../components/home-menu";
 import { CirclePathQuiz } from "../components/quiz/CirclePathQuiz";
 import { StoriesPopup, TestimonialsSection } from "../components/testimonials";
 import { Badge, Button, Card } from "../components/ui";
-import { nav } from "../lib/data";
 
 const stages = [
   { title: "Preparing for love", text: "Grow before dating seriously.", Icon: Sprout },
@@ -28,8 +28,8 @@ export default function Home() {
       <header className="sticky top-0 z-20 border-b border-ink/10 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <Link href="/" className="text-xl font-bold">Circle</Link>
-          <nav className="hidden gap-5 text-sm font-semibold text-ink/70 md:flex">{nav.map(([label, href]) => <Link className="hover:text-coral" key={href} href={href}>{label}</Link>)}</nav>
           <div className="flex items-center gap-3">
+            <HomeMenu />
             <Link href="/login" className="hidden text-sm font-semibold text-ink/70 hover:text-coral sm:inline">Login</Link>
             <Button href="#circle-path-quiz">Start</Button>
           </div>

@@ -1,4 +1,4 @@
-import { AdminShell } from "../page";
+import { AdminShell } from "../../../../components/admin-matchmaking-shell";
 import { Badge, Card } from "../../../../components/ui";
 
 export default function AdminMatchmakingIntakesPage() {
