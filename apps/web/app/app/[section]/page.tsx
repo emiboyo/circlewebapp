@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { MessageCircle, Shield, UserRound, GraduationCap } from "lucide-react";
+import { AppMenu } from "../../../components/app-menu";
 import { OnboardingCourse } from "../../../components/onboarding-course";
 import { SavedCirclePathNotice } from "../../../components/quiz/SavedCirclePathNotice";
 import { DashboardStoriesCard } from "../../../components/testimonials";
@@ -57,14 +58,28 @@ function getCurrentUser(): CurrentUser | null {
 export default function AppSection({ params }: { params: { section: string } }) {
   if (!appSections.includes(params.section as any)) notFound();
   const currentUser = getCurrentUser();
+  const menuItems = [
+    { label: "Circle", href: "/" },
+    ...appSections.map((section) => ({
+      label: titles[section] ?? section,
+      href: `/app/${section}`,
+      active: section === params.section
+    }))
+  ];
+
   return (
-    <main className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
-      <aside className="border-r border-ink/10 bg-white p-5">
-        <Link href="/" className="text-xl font-bold">Circle</Link>
-        <nav className="mt-8 grid gap-1 text-sm">{appSections.map((section) => <Link className={`rounded-md px-3 py-2 ${section === params.section ? "bg-cream font-semibold" : "hover:bg-cream"}`} key={section} href={`/app/${section}`}>{titles[section] ?? section}</Link>)}</nav>
-      </aside>
-      <section className="p-5 md:p-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><Badge>{currentUser ? currentUser.email : "User app"}</Badge><h1 className="mt-2 text-3xl font-bold">{params.section === "profile" && currentUser ? `${currentUser.displayName}'s profile` : titles[params.section]}</h1></div><Button href="/app/safety" variant="secondary"><Shield className="mr-2 h-4 w-4" />Safety</Button></div>
+    <main className="min-h-screen bg-cream/25">
+      <header className="sticky top-0 z-30 border-b border-ink/10 bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4">
+          <Link href="/" className="text-xl font-bold text-ink">Circle</Link>
+          <AppMenu items={menuItems} />
+        </div>
+      </header>
+      <section className="mx-auto max-w-7xl p-5 md:p-8">
+        <div className="mb-6">
+          <Badge>{currentUser ? currentUser.email : "User app"}</Badge>
+          <h1 className="mt-2 text-3xl font-bold">{params.section === "profile" && currentUser ? `${currentUser.displayName}'s profile` : titles[params.section]}</h1>
+        </div>
         {renderSection(params.section, currentUser)}
       </section>
     </main>
