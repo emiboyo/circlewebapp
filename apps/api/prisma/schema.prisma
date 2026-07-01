@@ -1,0 +1,553 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  PAUSED
+  SUSPENDED
+  BANNED
+  DELETED
+}
+
+enum VerificationStatus {
+  NOT_STARTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PhotoModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REMOVED
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum MatchStatus {
+  ACTIVE
+  CLOSED
+  BLOCKED
+}
+
+enum SubscriptionStatus {
+  FREE
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+enum AdminRoleName {
+  SUPER_ADMIN
+  ADMIN
+  MODERATOR
+  CONTENT_MANAGER
+  SUPPORT
+  ANALYST
+}
+
+enum ValuesResponse {
+  AGREE
+  NEUTRAL
+  DISAGREE
+}
+
+enum MessageStatus {
+  SENT
+  READ
+  REPORTED
+  REMOVED
+}
+
+model User {
+  id             String       @id @default(cuid())
+  email          String       @unique
+  passwordHash   String
+  phoneNumber    String
+  dateOfBirth    DateTime
+  city           String
+  country        String
+  status         UserStatus   @default(PENDING_VERIFICATION)
+  emailVerified  Boolean      @default(false)
+  phoneVerified  Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  sessions       UserSession[]
+  profile        Profile?
+  roles          AdminRole[]
+  likesSent      Like[]       @relation("LikesSent")
+  likesReceived  Like[]       @relation("LikesReceived")
+  passesSent     Pass[]       @relation("PassesSent")
+  blocksSent     Block[]      @relation("BlocksSent")
+  blocksReceived Block[]      @relation("BlocksReceived")
+  reportsMade    Report[]     @relation("ReportsMade")
+  reportsAgainst Report[]     @relation("ReportsAgainst")
+  subscription   Subscription?
+  auditLogs       AuditLog[]
+  circlePathResults CirclePathQuizResult[]
+  matchmakerProfile MatchmakerProfile?
+  guidedBookings GuidedMatchmakingBooking[]
+  matchmakingIntakes MatchmakingIntake[]
+  curatedConsents CuratedMatchConsent[]
+  guidedFeedback GuidedSessionFeedback[]
+}
+
+model UserSession {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Profile {
+  id                         String   @id @default(cuid())
+  userId                     String   @unique
+  displayName                String
+  gender                     String?
+  bio                        String?
+  occupation                 String?
+  education                  String?
+  relationshipIntention      String?
+  relationshipPace           String?
+  visibilityStatus           String   @default("VISIBLE")
+  profileCompletionPercentage Int      @default(20)
+  verificationStatus         VerificationStatus @default(NOT_STARTED)
+  growthStage                String   @default("Beginning with clarity")
+  privacyConsentAt           DateTime?
+  communityStandardsAcceptedAt DateTime?
+  onboardingCompletedAt      DateTime?
+  communicationStyle         String?
+  lifestyle                  String?
+  characterTraits            String[] @default([])
+  values                     String[] @default([])
+  interests                  UserInterest[]
+  photos                     ProfilePhoto[]
+  readinessResult            ReadinessResult?
+  user                       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ProfilePhoto {
+  id               String @id @default(cuid())
+  profileId        String
+  url              String
+  moderationStatus PhotoModerationStatus @default(PENDING)
+  isPrimary        Boolean @default(false)
+  createdAt        DateTime @default(now())
+  profile          Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model VerificationRequest {
+  id        String @id @default(cuid())
+  userId    String
+  type      String
+  status    VerificationStatus @default(PENDING)
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ReadinessQuestion {
+  id       String @id @default(cuid())
+  prompt   String
+  category String
+  active   Boolean @default(true)
+  answers  ReadinessAnswer[]
+}
+
+model ReadinessAnswer {
+  id         String @id @default(cuid())
+  userId     String
+  questionId String
+  score      Int
+  createdAt  DateTime @default(now())
+  question   ReadinessQuestion @relation(fields: [questionId], references: [id])
+}
+
+model ReadinessResult {
+  id        String @id @default(cuid())
+  profileId String @unique
+  outcome   String
+  summary   String
+  score     Int
+  createdAt DateTime @default(now())
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model ValuesQuestion {
+  id       String @id @default(cuid())
+  prompt   String
+  category String
+  active   Boolean @default(true)
+  answers  ValuesAnswer[]
+}
+
+model ValuesAnswer {
+  id         String @id @default(cuid())
+  userId     String
+  questionId String
+  response   ValuesResponse
+  createdAt  DateTime @default(now())
+  question   ValuesQuestion @relation(fields: [questionId], references: [id])
+}
+
+model UserInterest {
+  id        String @id @default(cuid())
+  profileId String
+  name      String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model EducationModule {
+  id          String @id @default(cuid())
+  title       String
+  description String
+  order       Int
+  lessons     EducationLesson[]
+}
+
+model EducationLesson {
+  id               String @id @default(cuid())
+  moduleId         String
+  title            String
+  content          String
+  videoUrl         String?
+  quiz             Json
+  reflectionPrompt String
+  order            Int
+  module           EducationModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress         EducationProgress[]
+}
+
+model EducationProgress {
+  id        String @id @default(cuid())
+  userId    String
+  lessonId  String
+  completed Boolean @default(false)
+  completedAt DateTime?
+  lesson    EducationLesson @relation(fields: [lessonId], references: [id])
+  @@unique([userId, lessonId])
+}
+
+model Like {
+  id         String @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  createdAt  DateTime @default(now())
+  fromUser   User @relation("LikesSent", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser     User @relation("LikesReceived", fields: [toUserId], references: [id], onDelete: Cascade)
+  @@unique([fromUserId, toUserId])
+}
+
+model Pass {
+  id         String @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  createdAt  DateTime @default(now())
+  fromUser   User @relation("PassesSent", fields: [fromUserId], references: [id], onDelete: Cascade)
+  @@unique([fromUserId, toUserId])
+}
+
+model Match {
+  id          String @id @default(cuid())
+  userAId     String
+  userBId     String
+  status      MatchStatus @default(ACTIVE)
+  createdAt   DateTime @default(now())
+  explanation MatchExplanation?
+  conversation Conversation?
+}
+
+model MatchExplanation {
+  id                      String @id @default(cuid())
+  matchId                 String @unique
+  summary                 String
+  sharedValues            String[] @default([])
+  complementaryStrengths  String[] @default([])
+  interestOverlap         String[] @default([])
+  growthStageAlignment    String
+  suggestedFirstQuestion  String
+  match                   Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id        String @id @default(cuid())
+  matchId   String @unique
+  stage     String @default("First hello")
+  createdAt DateTime @default(now())
+  match     Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  prompts   ConversationPrompt[]
+}
+
+model Message {
+  id             String @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  status         MessageStatus @default(SENT)
+  createdAt      DateTime @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model ConversationPrompt {
+  id             String @id @default(cuid())
+  conversationId String?
+  stage          String
+  prompt         String
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model Block {
+  id            String @id @default(cuid())
+  blockerId     String
+  blockedUserId String
+  createdAt     DateTime @default(now())
+  blocker       User @relation("BlocksSent", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedUser   User @relation("BlocksReceived", fields: [blockedUserId], references: [id], onDelete: Cascade)
+  @@unique([blockerId, blockedUserId])
+}
+
+model Report {
+  id             String @id @default(cuid())
+  reporterId     String
+  reportedUserId String?
+  messageId       String?
+  reason          String
+  details         String?
+  status          ReportStatus @default(OPEN)
+  createdAt       DateTime @default(now())
+  reporter        User @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser    User? @relation("ReportsAgainst", fields: [reportedUserId], references: [id])
+  actions         ModerationAction[]
+}
+
+model ModerationAction {
+  id        String @id @default(cuid())
+  reportId  String?
+  adminId   String
+  action    String
+  note      String?
+  createdAt DateTime @default(now())
+  report    Report? @relation(fields: [reportId], references: [id])
+}
+
+model SubscriptionPlan {
+  id          String @id @default(cuid())
+  key         String @unique
+  name        String
+  priceCents  Int
+  features    String[] @default([])
+  active      Boolean @default(true)
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id        String @id @default(cuid())
+  userId    String @unique
+  planId    String
+  status    SubscriptionStatus @default(FREE)
+  currentPeriodEnd DateTime?
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan      SubscriptionPlan @relation(fields: [planId], references: [id])
+}
+
+model Payment {
+  id              String @id @default(cuid())
+  userId          String
+  amountCents     Int
+  currency        String @default("gbp")
+  provider        String @default("stripe")
+  providerRef     String?
+  status          String
+  createdAt       DateTime @default(now())
+}
+
+model AdminRole {
+  id        String @id @default(cuid())
+  userId    String
+  role      AdminRoleName
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, role])
+}
+
+model AuditLog {
+  id        String @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  actor     User? @relation(fields: [actorId], references: [id])
+}
+
+model AnalyticsEvent {
+  id        String @id @default(cuid())
+  userId    String?
+  name      String
+  metadata  Json?
+  createdAt DateTime @default(now())
+}
+
+model CirclePathQuizResult {
+  id          String   @id @default(cuid())
+  userId      String?
+  anonymousId String?
+  pathKey     String
+  answers     Json
+  result      Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MatchmakerProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  displayName String
+  bio         String?
+  photoUrl    String?
+  qualifications String[] @default([])
+  experience  String?
+  languages   String[] @default([])
+  specialisms String[] @default([])
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings    GuidedMatchmakingBooking[]
+  proposals   CuratedMatchProposal[]
+  sessions    GuidedMatchmakingSession[]
+}
+
+model GuidedMatchmakingPackage {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  price       Int
+  currency    String @default("gbp")
+  features    Json
+  numberOfProposals Int @default(1)
+  includesSession Boolean @default(true)
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  bookings    GuidedMatchmakingBooking[]
+}
+
+model GuidedMatchmakingBooking {
+  id          String   @id @default(cuid())
+  userId      String
+  packageId   String
+  assignedMatchmakerId String?
+  status      String @default("ACTIVE")
+  paymentStatus String @default("PENDING")
+  stripeCheckoutId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  package     GuidedMatchmakingPackage @relation(fields: [packageId], references: [id])
+  assignedMatchmaker MatchmakerProfile? @relation(fields: [assignedMatchmakerId], references: [id])
+  intake      MatchmakingIntake?
+  proposals   CuratedMatchProposal[]
+}
+
+model MatchmakingIntake {
+  id          String   @id @default(cuid())
+  userId      String
+  bookingId   String  @unique
+  relationshipStage String
+  relationshipIntention String
+  mostImportantValues Json
+  nonNegotiables Json
+  preferredPartnerQualities Json
+  comfortLevel String
+  availability Json
+  consentAccepted Boolean @default(false)
+  answers Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking GuidedMatchmakingBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model CuratedMatchProposal {
+  id          String   @id @default(cuid())
+  bookingId   String
+  matchmakerId String
+  userOneId String
+  userTwoId String
+  status String @default("DRAFT")
+  compatibilitySummary String
+  sharedValues Json
+  complementaryStrengths Json
+  matchmakerNotesPrivate String?
+  userFacingSummary String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  booking GuidedMatchmakingBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  matchmaker MatchmakerProfile @relation(fields: [matchmakerId], references: [id])
+  consents CuratedMatchConsent[]
+  session GuidedMatchmakingSession?
+}
+
+model CuratedMatchConsent {
+  id          String   @id @default(cuid())
+  proposalId String
+  userId      String
+  response    String
+  responseNote String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  proposal CuratedMatchProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model GuidedMatchmakingSession {
+  id          String   @id @default(cuid())
+  proposalId String   @unique
+  matchmakerId String
+  scheduledAt DateTime?
+  durationMinutes Int @default(45)
+  videoProvider String @default("placeholder")
+  videoRoomUrl String?
+  status String @default("PENDING")
+  guidelines Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  proposal CuratedMatchProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  matchmaker MatchmakerProfile @relation(fields: [matchmakerId], references: [id])
+  feedback GuidedSessionFeedback[]
+}
+
+model GuidedSessionFeedback {
+  id          String   @id @default(cuid())
+  sessionId   String
+  userId      String
+  feltRespected String
+  feltComfortable String
+  valuesAligned String
+  wantsToContinue String
+  concernNote String?
+  wantsAnotherMatch String
+  createdAt DateTime @default(now())
+  session GuidedMatchmakingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

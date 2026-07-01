@@ -1,0 +1,24 @@
+{
+  "name": "circle",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:web\" \"npm run dev:api\"",
+    "dev:web": "npm run dev --workspace @circle/web",
+    "dev:api": "npm run start:dev --workspace @circle/api",
+    "build": "npm run build --workspace @circle/shared && npm run build --workspace @circle/api && npm run build --workspace @circle/web",
+    "lint": "npm run lint --workspace @circle/web",
+    "test": "npm run test --workspace @circle/api",
+    "db:generate": "npm run prisma:generate --workspace @circle/api",
+    "db:migrate": "npm run prisma:migrate --workspace @circle/api",
+    "db:seed": "npm run seed --workspace @circle/api"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "typescript": "^5.5.4"
+  }
+}

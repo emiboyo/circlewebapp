@@ -1,0 +1,2 @@
+import { Card, Button } from "../../components/ui";
+export default function VerifyEmailPage() { return <main className="grid min-h-screen place-items-center px-5"><Card><h1 className="text-3xl font-bold">Verify your email</h1><p className="mt-2 text-ink/70">This local MVP uses a placeholder verification flow.</p><div className="mt-6"><Button href="/app/dashboard">Continue</Button></div></Card></main>; }
